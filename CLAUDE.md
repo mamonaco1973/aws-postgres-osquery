@@ -103,8 +103,13 @@ aws-osquery-fleet (`osquery-fleet-*`, `osquery-managed-*`).
 ## Verified (container, 2026-12-08)
 
 Ubuntu 26.04.1, PostgreSQL 18.7, osquery 5.24.1, Rust 1.100.1, pgrx 0.19.2.
-Not yet run on a deployed lab. The Packer layout (2026-12-08) is only
-`packer validate` / `terraform validate` checked.
+Deployed 2026-12-08 (Packer layout, two apply runs + destroy): apply ~13
+min. Packer build script ~6 min on c7i.xlarge (Rust build ~3 min); server
+bootstrap ~25 s; 2.2 GB used of 16 GB. validate's "osquery tables: 163" is
+the reader's view (information_schema hides the 3 revoked tables; 166
+imported). queries.sql #9 errors on purpose (required column). ec2_*
+tables work on EC2. `autoremove` alone left clang-21/llvm-21-dev (~800 MB):
+build_ami.sh diffs dpkg lists around the build-package install instead.
 
 - 166 active tables import in ~110 ms. Every table except the 16 with
   required columns (and ec2_*, which need IMDS) scans without error.
