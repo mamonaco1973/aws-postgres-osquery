@@ -1,0 +1,6 @@
+comment = 'Foreign data wrapper for osquery tables'
+default_version = '@CARGO_VERSION@'
+module_pathname = 'osquery_fdw'
+relocatable = false
+superuser = true
+trusted = false

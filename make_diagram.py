@@ -6,13 +6,12 @@ from inline SVG, so a `prefers-color-scheme` media query inside the document is
 silently dropped. The README pairs them with <picture>, which GitHub honours.
 
 A README diagram is studied, not narrated, so it is COMPLETE rather than
-minimal: both read paths (the FDW wrappers reading the log chain on every
-query, through ausearch or, for the raw views, raw-split.awk; and the
-60-second ingest into the native table), the rotation job that reshapes the
-chain, auditd and the watched directory, and the secret store.
+minimal: the query path (pgweb, the osquery schema, the systemd socket relay,
+osqueryd, the host it reads), the secret store, and the Packer AMI build
+that produces the extension.
 
-The native path's edges are drawn DASHED: it is the conventional pipeline the
-FDW is being compared against, and it runs on a timer, not per query.
+The build edge is drawn DASHED: it runs once, when the AMI is built, not per
+query.
 
 Run:  python3 make_diagram.py
 """
@@ -29,7 +28,7 @@ GUTTER = 140                               # between columns: room for a label
 MARGIN = 40
 COL = [MARGIN + i * (NW + GUTTER) for i in range(3)]
 ROW = [40 + i * 200 for i in range(5)]
-RIGHT = 70                                 # room for the rotation edge
+RIGHT = 0
 W = MARGIN * 2 + NW * 3 + GUTTER * 2 + RIGHT
 H = ROW[3] + NH + 40
 TITLE_PX, SUB_PX, EDGE_PX = 26, 17, 16
@@ -119,41 +118,32 @@ def gutter_y(r):
 # Layout
 # ------------------------------------------------------------------------------
 # Everything below the browser and the secret runs on one EC2 instance.
-# Left column: what the user touches (pgweb, the native table). Middle: the
-# PostgreSQL FDW schema and the ingest timer. Right: the wrappers, the log
-# chain and auditd, i.e. the files. Rotation sits top right and reaches the
-# chain down the right-hand margin.
+# Left column: what the user touches. Middle: PostgreSQL and the build that
+# produces its extension. Right: the path to osquery, down to the host it
+# reads: relay, osqueryd, then the kernel and filesystem.
 #
 # id: (x, y, colour key, icon, title, subtitle[, "dashed"])
 NODES.update({
     "client":   (COL[0], ROW[0], "navy", "globe", "Browser",
-                 "pgweb as audit_reader"),
+                 "pgweb as osquery_reader"),
     "secrets":  (COL[1], ROW[0], "store", "key", "Secrets Manager",
-                 "auditd-postgres-credentials"),
-    "rotate":   (COL[2], ROW[0], "amber", "rotate", "audit-rotate",
-                 "ingest first, gzip .1, SIGUSR1"),
+                 "pgosquery-postgres-credentials"),
     "pgweb":    (COL[0], ROW[1], "amber", "monitor", "pgweb (:80)",
-                 "auditd-server, Ubuntu 26.04"),
-    "fdw":      (COL[1], ROW[1], "blue", "database", "audit_fdw schema",
-                 "PostgreSQL 18, file_fdw tables"),
-    "wrappers": (COL[2], ROW[1], "purple", "terminal", "audit-fdw wrappers",
-                 "zcat -f | ausearch or raw-split.awk"),
-    "native":   (COL[0], ROW[2], "blue", "database", "audit_native.events",
-                 "PostgreSQL 18, indexed table"),
-    "ingest":   (COL[1], ROW[2], "local", "clock", "audit-ingest.timer",
-                 "every 60 s, checkpointed"),
-    "chain":    (COL[2], ROW[2], "store", "files", "/var/log/audit",
-                 "audit.log, .1, .2.gz ... .N.gz"),
-    "data":     (COL[1], ROW[3], "navy", "folder", "/data",
-                 "alice and bob at work"),
-    "auditd":   (COL[2], ROW[3], "purple", "shield", "auditd 4.1.2",
-                 "-w /data -p wa -k data_watch"),
+                 "pgosquery-server, Ubuntu 26.04"),
+    "fdw":      (COL[1], ROW[1], "blue", "database", "osquery schema",
+                 "PostgreSQL 18, osquery_fdw tables"),
+    "relay":    (COL[2], ROW[1], "local", "route", "osquery-fdw.socket",
+                 "systemd relay, 0660 osquery-fdw"),
+    "build":    (COL[1], ROW[2], "purple", "terminal", "osquery_fdw build",
+                 "Rust + pgrx, baked into AMI", "dashed"),
+    "osqueryd": (COL[2], ROW[2], "purple", "shield", "osqueryd 5.24.1",
+                 "/var/osquery/osquery.em (root)"),
+    "host":     (COL[2], ROW[3], "navy", "files", "The host itself",
+                 "/proc, /etc, dpkg, sockets, files"),
 })
 
-cli, sec, rot, pg = _r("client"), _r("secrets"), _r("rotate"), _r("pgweb")
-fdw, wr, nat, ing = _r("fdw"), _r("wrappers"), _r("native"), _r("ingest")
-ch, dat, aud = _r("chain"), _r("data"), _r("auditd")
-RX = rot[2] + RIGHT / 2                   # x of the right-margin lane
+cli, sec, pg, fdw = _r("client"), _r("secrets"), _r("pgweb"), _r("fdw")
+rel, bld, osq, hst = _r("relay"), _r("build"), _r("osqueryd"), _r("host")
 
 # id: (path, colour key, label, label_x, label_y, anchor[, "dashed"])
 EDGES = {
@@ -163,39 +153,26 @@ EDGES = {
                  "passwords at boot", sec[4] + 14, gutter_y(0) + 6, "start"),
     "e_sql":    (f"M{pg[2]},{pg[5]} H{fdw[0] - 5}", "line",
                  "localhost:5432", gutter_x(0), pg[5] - 12, "middle"),
-    "e_sqln":   (f"M{pg[4]},{pg[3]} V{nat[1] - 5}", "line",
-                 "SQL", pg[4] + 14, gutter_y(1) + 6, "start"),
-    "e_prog":   (f"M{fdw[2]},{fdw[5]} H{wr[0] - 5}", "blue",
-                 "program", gutter_x(1), fdw[5] - 12, "middle"),
-    "e_read":   (f"M{wr[4]},{wr[3]} V{ch[1] - 5}", "purple",
-                 "read all, oldest first", wr[4] + 14, gutter_y(1) + 6,
-                 "start"),
-    "e_ckpt":   (f"M{ing[2]},{ing[5]} H{ch[0] - 5}", "local",
-                 "--checkpoint", gutter_x(1), ing[5] - 12, "middle",
+    "e_thrift": (f"M{fdw[2]},{fdw[5]} H{rel[0] - 5}", "blue",
+                 "Thrift, per scan", gutter_x(1), fdw[5] - 12, "middle"),
+    "e_proxy":  (f"M{rel[4]},{rel[3]} V{osq[1] - 5}", "local",
+                 "relayed", rel[4] + 14, gutter_y(1) + 6, "start"),
+    "e_read":   (f"M{osq[4]},{osq[3]} V{hst[1] - 5}", "purple",
+                 "reads live", osq[4] + 14, gutter_y(2) + 6, "start"),
+    "e_build":  (f"M{bld[4]},{bld[1]} V{fdw[3] + 5}", "purple",
+                 "CREATE EXTENSION", bld[4] + 14, gutter_y(1) + 6, "start",
                  "dashed"),
-    "e_copy":   (f"M{ing[0]},{ing[5]} H{nat[2] + 5}", "local",
-                 "COPY", gutter_x(0), ing[5] - 12, "middle",
-                 "dashed"),
-    "e_append": (f"M{aud[4]},{aud[1]} V{ch[3] + 5}", "purple",
-                 "append", aud[4] + 14, gutter_y(2) + 6, "start"),
-    "e_watch":  (f"M{dat[2]},{dat[5]} H{aud[0] - 5}", "navy",
-                 "kernel events", gutter_x(1), dat[5] - 12, "middle"),
-    "e_rot":    (f"M{rot[2]},{rot[5]} H{RX} V{ch[5]} H{ch[2] + 5}", "amber",
-                 "rotate", RX + 4, gutter_y(0) + 6, "start"),
 }
 
-ALT = ("A browser reaches pgweb on port 80 and signs in as audit_reader. "
-       "pgweb queries PostgreSQL on localhost. The audit_fdw schema's foreign "
-       "tables run wrapper scripts on every query, which pipe the whole "
-       "/var/log/audit chain, oldest file first, through zcat and then "
-       "ausearch, or, for the raw views, through an awk parser that keeps "
-       "one row per log line. "
-       "auditd appends kernel events for the watched /data directory to the "
-       "chain. Separately, audit-ingest runs every 60 seconds, reads new "
-       "events with an ausearch checkpoint and copies them into the indexed "
-       "audit_native.events table. audit-rotate runs the ingest, compresses "
-       "the previous file and signals auditd to start a new one. The "
-       "database passwords are in Secrets Manager.")
+ALT = ("A browser reaches pgweb on port 80 and signs in as osquery_reader. "
+       "pgweb queries PostgreSQL on localhost. The osquery schema holds one "
+       "foreign table per osquery table; on every scan the osquery_fdw "
+       "extension sends the query, with its filters, over Thrift to a "
+       "systemd-owned socket readable by the osquery-fdw group, which relays "
+       "it to osqueryd's root-only extension socket. osqueryd reads the live "
+       "host: processes, files, packages, sockets. The extension is compiled "
+       "from Rust with pgrx into the server's AMI by Packer. The database "
+       "passwords are in Secrets Manager.")
 
 # ------------------------------------------------------------------------------
 # Rendering

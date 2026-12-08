@@ -1,0 +1,5 @@
+# Pinned so a lab build months from now compiles with the same compiler the
+# extension was tested with (pgrx is sensitive to rustc changes).
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

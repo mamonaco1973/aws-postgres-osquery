@@ -1,0 +1,2 @@
+--extensions_socket=/var/osquery/osquery.em
+--host_identifier=hostname

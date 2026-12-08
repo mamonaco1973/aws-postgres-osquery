@@ -1,0 +1,19 @@
+# ==============================================================================
+# osquery-fdw.service: relay started by osquery-fdw.socket
+# ==============================================================================
+# Root only because osqueryd's socket accepts root only. It can't do more
+# than relay bytes between the two sockets.
+# ==============================================================================
+
+[Unit]
+Description=Relay osquery_fdw connections to osqueryd
+Requires=osquery-fdw.socket
+After=osquery-fdw.socket osqueryd.service
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd /var/osquery/osquery.em
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX

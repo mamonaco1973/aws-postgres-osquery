@@ -1,0 +1,22 @@
+# ==============================================================================
+# osquery-fdw.socket: PostgreSQL's door to osqueryd
+# ==============================================================================
+# osqueryd creates /var/osquery/osquery.em itself, root-owned and 0755, and
+# re-creates it the same way whenever its watchdog restarts the worker, so
+# permissions set on it after start don't last. This socket is owned by
+# systemd instead: group osquery-fdw (postgres is a member), mode 0660, and
+# systemd-socket-proxyd relays each connection to osqueryd's real socket.
+# ==============================================================================
+
+[Unit]
+Description=osquery extension socket for PostgreSQL (osquery_fdw)
+
+[Socket]
+ListenStream=/run/osquery-fdw/osquery.em
+SocketUser=root
+SocketGroup=osquery-fdw
+SocketMode=0660
+DirectoryMode=0755
+
+[Install]
+WantedBy=sockets.target

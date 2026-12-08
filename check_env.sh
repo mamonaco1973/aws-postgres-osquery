@@ -27,7 +27,7 @@ echo "NOTE: Validating that required commands are found in your PATH."
 # List of commands required for this project to function correctly.
 # ------------------------------------------------------------------------------
 
-commands=("aws" "terraform" "jq")
+commands=("aws" "terraform" "packer" "jq")
 
 # Flag indicating whether all required commands were found
 all_found=true
