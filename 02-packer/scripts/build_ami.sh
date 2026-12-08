@@ -62,8 +62,15 @@ for _ in $(seq 1 10); do
     && break
   sleep 10
 done
+apt-get install -y postgresql curl unzip jq
+
+# Record what is installed before the build-only packages, so step 7 can
+# purge exactly what they pulled in. autoremove alone isn't enough: it
+# kept clang-21, llvm-21-dev and friends (~800 MB) in the first test build.
+dpkg-query -W -f='${Package}\n' | sort > /root/pkgs.before
 # shellcheck disable=SC2086
-apt-get install -y postgresql $BUILD_PKGS curl unzip jq
+apt-get install -y $BUILD_PKGS
+dpkg-query -W -f='${Package}\n' | sort > /root/pkgs.after
 
 # ==============================================================================
 # 2) osqueryd
@@ -206,8 +213,10 @@ systemctl enable pgweb
 # own RocksDB state instead of a copy of the builder's.
 # ==============================================================================
 rm -rf /opt/rust "$SRC"
-# shellcheck disable=SC2086
-apt-get purge -y $BUILD_PKGS
+comm -13 /root/pkgs.before /root/pkgs.after > /root/pkgs.build
+echo "NOTE: purging $(wc -l < /root/pkgs.build) build-only packages"
+xargs -r apt-get purge -y < /root/pkgs.build
+rm -f /root/pkgs.before /root/pkgs.after /root/pkgs.build
 apt-get autoremove -y --purge
 apt-get clean
 rm -rf /var/lib/apt/lists/*

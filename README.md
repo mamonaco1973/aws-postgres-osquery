@@ -269,7 +269,7 @@ waits for it to finish bootstrapping and prints:
 
 NOTE: pgweb URL:         http://ec2-203-0-113-10.us-east-2.compute.amazonaws.com
 NOTE: Instance ID:       i-0123456789abcdef0
-NOTE: osquery tables:    166
+NOTE: osquery tables:    163
 NOTE: OS (via osquery):  Ubuntu 26.04.1 LTS (Resolute Raccoon)
 
 NOTE: Host:              localhost
