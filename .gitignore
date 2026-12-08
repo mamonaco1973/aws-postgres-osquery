@@ -1,0 +1,12 @@
+.terraform
+*.tfstate
+*.tfstate.backup
+*.terraform.lock.hcl
+*.terraform.*
+*.pem
+password.txt
+__pycache__/
+*.pyc
+01-server/bench/results/*
+!01-server/bench/results/SUMMARY.md
+!01-server/bench/results/.gitkeep
