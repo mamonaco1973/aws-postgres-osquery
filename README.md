@@ -348,6 +348,59 @@ JOIN osquery.processes p ON p.pid = a.pid
 ORDER BY a.pid;
 ```
 
+### Browsing with views
+
+These are also in `queries.sql`. Every view in `osquery_views` is also in
+pgweb's sidebar, so you can click one instead of writing a query.
+
+```sql
+-- Which views exist (149 on a fresh lab).
+SELECT table_name FROM information_schema.views
+WHERE table_schema = 'osquery_views'
+ORDER BY 1;
+
+-- One-row tables read well as a view.
+SELECT * FROM osquery_views.uptime;
+
+-- A filter on a view is still pushed to osquery.
+SELECT id, active_state, sub_state
+FROM osquery_views.systemd_units
+WHERE id LIKE 'osquery%' OR id LIKE 'pgweb%' OR id LIKE 'postgresql%'
+ORDER BY id;
+
+-- Views join like tables.
+SELECT l.port, l.protocol, p.name
+FROM osquery_views.listening_ports l
+JOIN osquery_views.processes p USING (pid)
+WHERE l.port <> 0
+ORDER BY l.port;
+```
+
+A view can also be joined to a foreign table that has no view. Because
+the view is inlined, the plan is the same parameterized nested loop as
+with the foreign tables alone:
+
+```sql
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT p.name, h.sha256
+FROM osquery_views.processes p JOIN osquery.hash h ON h.path = p.path;
+```
+
+```
+ Nested Loop
+   ->  Foreign Scan on osquery.processes
+         osquery SQL: SELECT "name", "path" FROM "processes"
+   ->  Foreign Scan on osquery.hash h
+         Filter: (h.path = processes.path)
+         osquery SQL: SELECT "path", "sha256" FROM "hash" WHERE "path" = $1
+```
+
+`EXPLAIN` names the foreign table (`osquery.processes`), not the view: by
+the time the query is planned, the view has already been replaced by the
+table under it.
+
+### Listing tables and required columns
+
 To list the tables, run `SELECT foreign_table_name FROM
 information_schema.foreign_tables WHERE foreign_table_schema = 'osquery'`.
 To see a table's required columns, run `\d osquery.file` in psql (the FDW

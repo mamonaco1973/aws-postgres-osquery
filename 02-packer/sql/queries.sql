@@ -69,3 +69,44 @@ ORDER BY a.pid;
 -- 9. Without its required column, osquery refuses the scan and says so:
 --    ERROR: ... Table file was queried without a required column ...
 SELECT count(*) FROM osquery.file;
+
+-- =============================================================================
+-- Browsing with osquery_views
+-- =============================================================================
+-- osquery_views has one plain view per foreign table, for pgweb's sidebar
+-- (which doesn't list foreign tables). Click a view there to see its rows,
+-- or query it like a table. No view exists for tables with required
+-- columns (file, hash, ...) or for curl, curl_certificate and carves.
+-- =============================================================================
+
+-- 10. Which views exist.
+SELECT table_name FROM information_schema.views
+WHERE table_schema = 'osquery_views'
+ORDER BY 1;
+
+-- 11. One-row tables read well as a view.
+SELECT * FROM osquery_views.uptime;
+
+-- 12. A filter on a view is still pushed to osquery.
+SELECT id, active_state, sub_state
+FROM osquery_views.systemd_units
+WHERE id LIKE 'osquery%' OR id LIKE 'pgweb%' OR id LIKE 'postgresql%'
+ORDER BY id;
+
+SELECT interface, address, mask
+FROM osquery_views.interface_addresses
+ORDER BY interface;
+
+-- 13. Views join like tables: query 3 again, through the views.
+SELECT l.port, l.protocol, p.name
+FROM osquery_views.listening_ports l
+JOIN osquery_views.processes p USING (pid)
+WHERE l.port <> 0
+ORDER BY l.port;
+
+-- 14. Mix a view with a foreign table that has no view. The view is
+--     inlined, so the plan is the same parameterized nested loop as in
+--     query 7 ("WHERE path = $1").
+EXPLAIN (VERBOSE, COSTS OFF)
+SELECT p.name, h.sha256
+FROM osquery_views.processes p JOIN osquery.hash h ON h.path = p.path;
