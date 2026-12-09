@@ -58,8 +58,8 @@ The lab builds in three phases:
   - **`osquery_fdw/`** is the extension: a pgrx crate (Rust 1.100.1, pgrx
     0.19.2, PostgreSQL 18).
   - **`osquery/`, `systemd/`, `sql/`** are osquery's config, the socket
-    relay, and the SQL that creates the database, imports the schema and
-    grants access.
+    relay, and the SQL that creates the database, imports the schema,
+    adds browsable views and grants access.
 - **`03-server/`** (Terraform) is the security group, the IAM role for SSM,
   the secret and the server, launched from the newest `pgosquery-ami-*`.
 
@@ -207,8 +207,9 @@ it.
    the server (`t3.medium`, IMDSv2 only) from that AMI (`03-server`).
 4. At boot, cloud-init passes the passwords to
    `/opt/pgosquery/configure_server.sh` (`/root/userdata.log`). It creates
-   `osquerydb`, the roles, the extension and server, imports the schema
-   and grants access (`/root/db_setup.log`).
+   `osquerydb`, the roles, the extension and server, imports the schema,
+   creates the `osquery_views` views and grants access
+   (`/root/db_setup.log`).
 5. It runs a smoke test as `osquery_reader` over TCP: table count, OS
    version, a `file` lookup and the processes-to-hash join
    (`/root/smoke.log`).
@@ -285,8 +286,25 @@ NOTE: Server shell:      aws ssm start-session --region us-east-2 --target i-012
 ## Try it
 
 Open the pgweb URL and sign in with the settings above. The tables are in
-the `osquery` schema. These queries are in
-[`02-packer/sql/queries.sql`](02-packer/sql/queries.sql):
+the `osquery` schema, as foreign tables. pgweb's sidebar doesn't list
+foreign tables, so the lab also creates schema **`osquery_views`**: one
+plain view per table, which the sidebar does show. Click one to browse its
+rows. A simple view is unpacked into the query before planning, so filters
+and joins on a view still reach osquery exactly as on the foreign table.
+Two groups have no view:
+
+- The 16 tables with required columns (`file`, `hash`, `magic` and
+  others). Clicking one would run it with no `WHERE` clause, which osquery
+  always refuses. Query them from the Query tab.
+- `curl`, `curl_certificate` and `carves`, which `osquery_reader` can't
+  read (see [Security](#security)).
+
+The views use `security_invoker`, so they check the caller's privileges on
+the foreign table and can't widen what `osquery_reader` sees.
+
+These queries are in
+[`02-packer/sql/queries.sql`](02-packer/sql/queries.sql). Paste them into
+pgweb's Query tab:
 
 ```sql
 -- What is this machine?

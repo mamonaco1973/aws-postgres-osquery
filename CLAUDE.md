@@ -50,7 +50,9 @@ VPC pgosquery-vpc 10.0.0.0/24 (us-east-2)
               ├── osquery-fdw.socket   /run/osquery-fdw/osquery.em
               │     root:osquery-fdw 0660 → systemd-socket-proxyd → osqueryd
               ├── PostgreSQL 18.x      localhost:5432, db osquerydb
-              │     └── osquery schema  166 foreign tables, server "osquery"
+              │     ├── osquery schema  166 foreign tables, server "osquery"
+              │     └── osquery_views   149 views (pgweb sidebar; no required/
+              │                         revoked tables), security_invoker
               ├── pgweb 0.17.0         0.0.0.0:80, no saved connection
               └── /opt/pgosquery       sql/, configure_server.sh (boot)
 ```
@@ -70,10 +72,11 @@ aws-osquery-fleet (`osquery-fleet-*`, `osquery-managed-*`).
 | `02-packer/osquery/` | `osquery.conf`, `osquery.flags` |
 | `02-packer/systemd/osquery-fdw.{socket,service}` | the socket relay |
 | `02-packer/sql/01-database-roles.sql`, `02-osquery-fdw.sql` | db + roles; extension, server, import, grants |
+| `02-packer/sql/03-browse-views.sql` | `osquery_views`: a view per foreign table, because pgweb 0.17's sidebar omits foreign tables; rebuilt after 02's DROP SCHEMA CASCADE |
 | `02-packer/sql/queries.sql` | README "Try it" walkthrough |
 | `02-packer/pgosquery_ami.pkr.hcl` | builder in pgosquery-subnet-1, temp SG from this IP, 16 GB root, uploads lab files |
 | `02-packer/scripts/build_ami.sh` | packages, osquery, relay, Rust build, build-time FDW check, pgweb, then purge Rust/build pkgs/osquery.db |
-| `02-packer/scripts/configure_server.sh` | baked to /opt/pgosquery; boot: SQL 01–02, smoke test, marker |
+| `02-packer/scripts/configure_server.sh` | baked to /opt/pgosquery; boot: SQL 01–03, smoke test, marker |
 | `03-server/scripts/install_server.sh` | user data: passwords → configure_server.sh |
 
 ## Auth Pattern
@@ -94,7 +97,7 @@ aws-osquery-fleet (`osquery-fleet-*`, `osquery-managed-*`).
 |---|---|
 | `apply.sh` output | Packer build (rustup, cargo-pgrx, extension) |
 | `/root/userdata.log` | cloud-init + configure_server.sh |
-| `/root/db_setup.log` | SQL 01–02 output (imported table count) |
+| `/root/db_setup.log` | SQL 01–03 output (imported table count) |
 | `/root/smoke.log` | sample queries as osquery_reader |
 | `/root/pgweb.log` | pgweb service status at boot |
 | `/root/bootstrap.done` | marker validate.sh waits for |

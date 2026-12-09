@@ -6,7 +6,7 @@
 # that doesn't need a password is already in the AMI (build_ami.sh); this
 # only does what does need one:
 #   1) wait for osqueryd and PostgreSQL
-#   2) database, roles, extension, schema import (sql/01, sql/02)
+#   2) database, roles, extension, schema import, browse views (sql/01-03)
 #   3) smoke test as osquery_reader
 #   4) /root/bootstrap.done
 #
@@ -44,7 +44,7 @@ done
 # ==============================================================================
 {
   echo "NOTE: $(date -u) building osquerydb"
-  for f in 01-database-roles 02-osquery-fdw; do
+  for f in 01-database-roles 02-osquery-fdw 03-browse-views; do
     echo "NOTE: $f.sql"
     # Run from /tmp: postgres can't read root's working directory.
     (cd /tmp && runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 \
